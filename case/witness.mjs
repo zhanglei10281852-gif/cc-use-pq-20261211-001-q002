@@ -1,7 +1,7 @@
 import { MAX_CAPTURE_BYTES, sha256, readCapture } from '../wire/frame.mjs';
 import { readRegular } from './checkpoints.mjs';
 
-function matchCapture(entry, capturePath) {
+export function matchCapture(entry, capturePath) {
   const bytes = readRegular(capturePath, MAX_CAPTURE_BYTES);
   const identity = entry.body.identity.capture;
   if (bytes.length !== identity.length || sha256(bytes) !== identity.sha256) {
@@ -10,7 +10,7 @@ function matchCapture(entry, capturePath) {
   return bytes;
 }
 
-function indexedEvent(events, point) {
+export function indexedEvent(events, point) {
   let left = 0;
   let right = events.length;
   while (left < right) {
@@ -28,7 +28,7 @@ function indexedEvent(events, point) {
   return event;
 }
 
-function decodeSpan(bytes, event) {
+export function decodeSpan(bytes, event) {
   const span = bytes.subarray(event.offset, event.end);
   const digest = sha256(span);
   if (event.type === 'discarded-bytes') {
@@ -67,7 +67,7 @@ function decodeSpan(bytes, event) {
   };
 }
 
-function collectPoints(cycle) {
+export function collectPoints(cycle) {
   const points = [{ role: 'begin', evidence: cycle.begin }];
   for (const pass of cycle.passes) {
     points.push({ role: pass.pass === 0 ? 'dark' : 'light-' + pass.pass, evidence: pass.evidence });
@@ -106,7 +106,7 @@ function comparePoint(cycle, role, point, witness) {
   }
 }
 
-function resolveAnchors(events, bytes, points) {
+export function resolveAnchors(events, bytes, points) {
   const offsets = new Set();
   const anchors = [];
   for (const { evidence, source } of points) {

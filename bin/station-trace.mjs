@@ -6,6 +6,7 @@ import { lastCheckpoint } from '../case/checkpoints.mjs';
 import { audit, explain, report } from '../case/views.mjs';
 import { witnessCycle } from '../case/witness.mjs';
 import { compare } from '../case/compare.mjs';
+import { registerReview, reviewWitness, verifyReview } from '../case/timing-review.mjs';
 
 const help = [
   'station-trace scan --capture <file> --calibration <file> --case <directory> [--limit <events>]',
@@ -14,7 +15,10 @@ const help = [
   'station-trace explain --case <directory> --cycle <boot>:<cycle> [--generation <number>]',
   'station-trace witness --case <directory> --capture <file> --cycle <boot>:<cycle> [--generation <number>]',
   'station-trace compare --case <directory> --from <generation> --to <generation>',
-  'station-trace audit --case <directory> [--offset <bytes>] [--limit <events>] [--generation <number>]'
+  'station-trace audit --case <directory> [--offset <bytes>] [--limit <events>] [--generation <number>]',
+  'station-trace review --case <directory> --timing <file>',
+  'station-trace review-verify --case <directory> --capture <file> --calibration <file> --timing <file>',
+  'station-trace review-witness --case <directory> --capture <file> --cycle <boot>:<cycle>'
 ].join('\n');
 
 const actions = {
@@ -24,7 +28,10 @@ const actions = {
   explain: { required: ['case', 'cycle'], optional: ['generation'] },
   witness: { required: ['case', 'cycle', 'capture'], optional: ['generation'] },
   compare: { required: ['case', 'from', 'to'], optional: [] },
-  audit: { required: ['case'], optional: ['offset', 'limit', 'generation'] }
+  audit: { required: ['case'], optional: ['offset', 'limit', 'generation'] },
+  review: { required: ['case', 'timing'], optional: [] },
+  'review-verify': { required: ['case', 'capture', 'calibration', 'timing'], optional: [] },
+  'review-witness': { required: ['case', 'capture', 'cycle'], optional: [] }
 };
 
 function unsigned(value, option) {
@@ -57,11 +64,31 @@ function run(argv) {
   const casePath = values.case;
   const limit = values.limit === undefined ? undefined : unsigned(values.limit, 'limit');
   let output;
+  let failed = false;
   if (command === 'scan' || command === 'verify') {
     const action = command === 'scan' ? scan : verify;
     output = action({ casePath, capturePath: values.capture, calibrationPath: values.calibration, limit });
   } else if (command === 'compare') {
     output = compare(casePath, unsigned(values.from, 'from'), unsigned(values.to, 'to'));
+  } else if (command === 'review') {
+    output = registerReview({ casePath, timingPath: values.timing, checkpoint: lastCheckpoint(casePath) });
+  } else if (command === 'review-verify') {
+    output = verifyReview({
+      casePath,
+      capturePath: values.capture,
+      calibrationPath: values.calibration,
+      timingPath: values.timing
+    });
+    failed = output.status !== 'verified';
+  } else if (command === 'review-witness') {
+    if (!/^[1-9]\d{0,9}:[1-9]\d{0,9}$/.test(values.cycle)) {
+      throw new Error('--cycle must use the decimal boot:cycle key');
+    }
+    output = reviewWitness({
+      casePath,
+      capturePath: values.capture,
+      key: values.cycle
+    });
   } else {
     const generation = values.generation === undefined ? undefined : unsigned(values.generation, 'generation');
     const entry = lastCheckpoint(casePath, generation);
@@ -80,6 +107,9 @@ function run(argv) {
     }
   }
   process.stdout.write(JSON.stringify(output) + '\n');
+  if (failed) {
+    process.exitCode = 1;
+  }
 }
 
 try {

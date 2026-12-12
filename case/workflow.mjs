@@ -76,5 +76,5 @@ export function verify({ capturePath, calibrationPath, casePath }) {
   if (!last) {
     throw new Error('case has no committed checkpoint');
   }
-  return { verified: true, ...checkpointSummary(last) };
+  return { verified: true, entry: last, ...checkpointSummary(last) };
 }

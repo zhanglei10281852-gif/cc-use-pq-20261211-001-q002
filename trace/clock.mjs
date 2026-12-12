@@ -1,8 +1,8 @@
 const HALF_COUNTER = 0x80000000;
-const MODULUS = 0x100000000;
+export const MODULUS = 0x100000000;
 const TICK_US = 1000;
-const HOLDOVER_TICKS = 900_000;
-const DRIFT_PPM = 50;
+export const HOLDOVER_TICKS = 900_000;
+export const DRIFT_PPM = 50;
 
 function forwardDistance(previous, current) {
   return (current - previous) >>> 0;
